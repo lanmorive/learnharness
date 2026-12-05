@@ -5,8 +5,9 @@ import { FileSymlinkIcon, XIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@/src/core";
 import { appendToPrimaryInput } from "@/components/dictation";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
+import { PDF_ONLY_NOTICE, uploadChatPdf } from "@/src/core/chat-upload";
 
-export const BROWSER_NOTICE = "Local file paths can only be attached in the desktop app. You can paste a full path instead.";
+export const BROWSER_NOTICE = "Drop a PDF to attach it to the active field.";
 
 /** The content area only: the sidebar is deliberately outside this zone.
  * Existing files stay where they are; only quoted path strings enter drafts. */
@@ -25,6 +26,19 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 	const [notice, setNotice] = useState("");
 	const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes("Files");
 	const clearDrag = () => { depth.current = 0; setDragging(false); };
+	const insertPaths = (paths: string[], focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]")) => {
+		if (focused && root.current?.contains(focused)) {
+			focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
+			return true;
+		}
+		return appendToPrimaryInput(paths.map(quoteFilePath).join(" "));
+	};
+	const uploadDropped = async (files: File[], focused: HTMLElement | null) => {
+		const results = await Promise.allSettled(files.map(file => uploadChatPdf(file)));
+		const paths = results.filter((result): result is PromiseFulfilledResult<string> => result.status === "fulfilled").map((result) => result.value);
+		if (paths.length && !insertPaths(paths, focused)) { setNotice("Open a chat or focus an answer field to attach a PDF."); return; }
+		if (paths.length !== files.length) setNotice(paths.length ? "Some PDFs could not be attached." : (results.find((result) => result.status === "rejected") as PromiseRejectedResult | undefined)?.reason?.message ?? PDF_ONLY_NOTICE);
+	};
 	useEffect(() => {
 		// The sidebar remains a non-target, but dropping a file there must not
 		// navigate the app away. No indicator or attachment is produced there.
@@ -68,7 +82,8 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				event.stopPropagation();
 				clearDrag();
 				const resolve = window.lh?.getPathForFile;
-				if (!resolve) { setNotice(BROWSER_NOTICE); return; }
+				const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
+				if (!resolve) { void uploadDropped(Array.from(event.dataTransfer.files), focused); return; }
 				// Inspect only the dropped item's type, never traverse its entries.
 				// Positively known directories get a durable trailing separator.
 				const entries = Array.from(event.dataTransfer.items).filter((item) => item.kind === "file");
@@ -89,10 +104,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 					setNotice("No local file paths were available. Drop existing files or folders from your computer.");
 					return;
 				}
-				const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
-				if (focused && event.currentTarget.contains(focused)) {
-					focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
-				} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {
+				if (!insertPaths(paths, focused)) {
 					setNotice("Open a chat to attach file paths.");
 					return;
 				}

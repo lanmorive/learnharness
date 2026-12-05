@@ -2,7 +2,7 @@ import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { AUTH_FILE } from "../../../config.ts";
+import { AUTH_FILE, PATHS } from "../../../config.ts";
 import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
@@ -184,6 +184,14 @@ export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy)
 	const resolved = !p ? home : p === "~" || p.startsWith("~/") || p.startsWith(`~${path.sep}`)
 		? path.join(home, p.slice(1))
 		: path.resolve(home, p);
+	// Browser uploads are private app files created only by /api/uploads. They
+	// remain readable even when the learner's optional source-folder policy is
+	// restricted; canonical containment prevents a symlink escape.
+	try {
+		const uploads = realOrMissing(path.join(/* turbopackIgnore: true */ PATHS.data, "chat-uploads"));
+		const candidate = realOrMissing(resolved);
+		if (isWithin(candidate, uploads)) return candidate;
+	} catch { /* Not an existing upload; continue through the normal policy. */ }
 	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home)), policy);
 }
 
