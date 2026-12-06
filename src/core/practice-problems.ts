@@ -1,7 +1,12 @@
 /** The native common practice pose fields, shared unchanged by plugin poses. */
 import { Type } from "typebox";
 
-export const practiceProblemInputSchema = Type.Object({
+export const practiceDifficultySchema = Type.Union([Type.Literal("basic"), Type.Literal("intermediate"), Type.Literal("advanced")], {
+	description:
+		"The intended difficulty: basic (direct cue, one short move), intermediate (some interference or several moves), or advanced (weak cues, close confusables, or a longer chain). Choose from the learner's evidence, not from the outcome.",
+});
+
+const practiceProblemProperties = {
 	statement: Type.String({
 		description:
 			"REQUIRED — the problem as the learner sees it (markdown + LaTeX). Must be self-contained and " +
@@ -20,6 +25,19 @@ export const practiceProblemInputSchema = Type.Object({
 		}),
 	),
 	modelSolution: Type.String({
-		description: "REQUIRED — the full solution, moves in order, committed BEFORE the learner sees the problem. This IS the reveal — conclude shows it verbatim; never re-author it.",
+		description:
+			"REQUIRED — the full solution, moves in order, committed BEFORE the learner sees the problem. This IS the reveal — conclude shows it verbatim; never re-author it.",
 	}),
+};
+
+/** Shared plugin-facing shape: difficulty remains optional so old plugin snapshots stay valid. */
+export const practiceProblemInputSchema = Type.Object({
+	...practiceProblemProperties,
+	difficulty: Type.Optional(practiceDifficultySchema),
+});
+
+/** New built-in problems always record their intended difficulty. */
+export const nativePracticeProblemInputSchema = Type.Object({
+	...practiceProblemProperties,
+	difficulty: practiceDifficultySchema,
 });

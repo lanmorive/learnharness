@@ -36,6 +36,7 @@ describe("healEncodedArguments — the GLM incident", () => {
 		const raw = {
 			statement: "Prove that every finite group of prime order is cyclic.",
 			mode: QUOTED("recall"), // the incident: every field valid BUT mode
+			difficulty: "basic",
 			target: ["group-order"],
 			modelSolution: "Let |G| = p. Any x ≠ e generates a subgroup whose order divides p…",
 		};
@@ -55,6 +56,15 @@ describe("healEncodedArguments — the GLM incident", () => {
 			{ id: "call_x", type: "toolCall", name: "problem", arguments: healed } as never,
 		);
 		assert.equal((validated as { mode: unknown }).mode, "recall");
+	});
+
+	it("requires an intended difficulty for new native problems", () => {
+		assert.throws(() => {
+			validateToolArguments({ name: "problem", parameters: problemInputObject } as never, {
+				id: "call_x", type: "toolCall", name: "problem",
+				arguments: { statement: "State the result.", mode: "recall", modelSolution: "The result." },
+			} as never);
+		});
 	});
 
 	it("well-formed args pass through untouched — the SAME reference", () => {

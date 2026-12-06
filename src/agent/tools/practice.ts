@@ -15,7 +15,7 @@
  */
 
 import { Type, type Static } from "typebox";
-import { practiceProblemInputSchema } from "../../core/practice-problems.ts";
+import { nativePracticeProblemInputSchema } from "../../core/practice-problems.ts";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { resolveTargetId } from "../../core/chains.ts";
 import { readTool } from "./read.ts";
@@ -70,7 +70,7 @@ export function createPracticeGate(ctx: PracticeToolContext): PracticeGate {
 
 // ─── problem: the pose ───────────────────────────────────────────────────────
 
-export const problemInputObject = practiceProblemInputSchema;
+export const problemInputObject = nativePracticeProblemInputSchema;
 
 export type ProblemInput = Static<typeof problemInputObject>;
 
@@ -147,6 +147,9 @@ export const concludeInputObject = Type.Object({
 	verdict: Type.String({
 		description: "REQUIRED — the plain-language verdict: what was credited, where it broke. On a wrong answer: localize the break, do NOT give the correction.",
 	}),
+	photoTranscript: Type.Optional(Type.String({
+		description: "When the learner submitted a photo of handwritten work, copy its readable solution here verbatim (LaTex/markdown allowed). Omit when there was no photo; never invent unreadable text.",
+	})),
 	rung: Type.Union(
 		[Type.Literal("R0"), Type.Literal("R1"), Type.Literal("R2"), Type.Literal("R3"), Type.Literal("R4"), Type.Literal("R5"), Type.Null()],
 		{ description: "REQUIRED — the hint-ladder rung the problem needed: R0 through R5, or null = no hint was given (bare, no quotes)." },

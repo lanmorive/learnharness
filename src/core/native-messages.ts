@@ -494,7 +494,7 @@ export function modelSolutionForConclude(
 }
 
 /** The full pose-side fold (owner round 17, 2026-10-06 — observability):
- * EVERYTHING the agent filled into the problem call — mode, target ids,
+ * EVERYTHING the agent filled into the problem call — mode, difficulty, target ids,
  * statement, the committed solution — joined onto the conclude part so
  * the card's collapsible "agent's data" drawer renders pure. Same walk
  * and refusal law as the reveal: a pose the record never acked (a
@@ -502,7 +502,7 @@ export function modelSolutionForConclude(
 export function problemInputForConclude(
 	messages: readonly LhMessage[],
 	concludeCallId: string,
-): { statement?: unknown; mode?: unknown; target?: unknown; modelSolution?: unknown } | undefined {
+): { statement?: unknown; mode?: unknown; difficulty?: unknown; target?: unknown; modelSolution?: unknown } | undefined {
 	let mi = messages.findIndex(
 		(m) =>
 			(m as { role?: string }).role === "assistant" &&
@@ -526,7 +526,7 @@ export function problemInputForConclude(
 			const problem = practiceProblemForCall(messages, { messageId: m.id, contentIndex: bi, toolCallId: block.id, toolName: block.name });
 			if (!problem) continue;
 			return (problem.input ?? undefined) as
-				| { statement?: unknown; mode?: unknown; target?: unknown; modelSolution?: unknown }
+				| { statement?: unknown; mode?: unknown; difficulty?: unknown; target?: unknown; modelSolution?: unknown }
 				| undefined;
 		}
 	}

@@ -14,6 +14,7 @@ import { practiceProblemInputSchema } from "./practice-problems.ts";
 export interface PluginProblemInput<Q = JsonValue> {
   statement: string;
   mode: "recall" | "discrimination" | "composition";
+  difficulty?: "basic" | "intermediate" | "advanced";
   target?: string[];
   modelSolution: string;
   payload: Q;

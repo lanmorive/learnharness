@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { ImageContent } from "@earendil-works/pi-ai";
 import type { ViewReaderRef } from "./session-view-readers";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, ImagePlusIcon, XIcon } from "lucide-react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { joinDictation, useDictationTarget } from "@/components/dictation";
@@ -70,7 +71,10 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 	const controller = useOptionalInteractionLayers();
 	const rootRef = useRef<HTMLElement>(null);
 	const thinkingInputRef = useRef<HTMLDivElement>(null);
+	const imageInputRef = useRef<HTMLInputElement>(null);
 	const [nativeThinking, setNativeThinking] = useState("");
+	const [images, setImages] = useState<ImageContent[]>([]);
+	const imagesRef = useRef(images); imagesRef.current = images;
 	const custom = useRef(customInput); custom.current = customInput;
 	const thinking = customInput ? customInput.thinking : nativeThinking;
 	const setThinking = (value: string) => { if (custom.current) custom.current.onThinkingChange(value); else setNativeThinking(value); };
@@ -103,10 +107,11 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 		if (compactionRunning || preparing) return;
 		const prepare = customInput?.prepare ?? onPrepareSubmission;
 		if (prepare) {
-			if (customInput ? !customInput.ready : (!thinkingRef.current.trim() && !hasPendingInput)) return;
+			if (customInput ? !customInput.ready : (!thinkingRef.current.trim() && imagesRef.current.length === 0 && !hasPendingInput)) return;
 			let capturedRevision = editRevision.current;
-			prepare(() => { capturedRevision = editRevision.current; return customInput ? thinkingRef.current : thinkingRef.current.trim(); }, captured => {
-				if (editRevision.current === capturedRevision && (customInput ? thinkingRef.current : thinkingRef.current.trim()) === captured) { thinkingRef.current = ""; setThinking(""); }
+			const capturedImages = imagesRef.current;
+			prepare(() => { capturedRevision = editRevision.current; return { text: customInput ? thinkingRef.current : thinkingRef.current.trim(), images: imagesRef.current.map(image => ({ ...image })) }; }, captured => {
+				if (editRevision.current === capturedRevision && (customInput ? thinkingRef.current : thinkingRef.current.trim()) === captured.text && imagesRef.current === capturedImages) { thinkingRef.current = ""; setThinking(""); setImages([]); }
 			});
 			return;
 		}
@@ -201,15 +206,25 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 				    question dock's — hint left, the SAME Button (h-9, px-3.5),
 				    one p-1 row. Corner radii concentric: shell 16 − m-1.5 (6) =
 				    field 10 − p-1 (4) = button 6. */}
-				<div className="flex items-center justify-between gap-2 p-1">
+				<input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(event) => {
+					const files = Array.from(event.currentTarget.files ?? []).filter(file => ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type));
+					void Promise.all(files.map(async file => {
+						const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error("Could not read image")); reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read image")); reader.readAsDataURL(file); });
+						return { type: "image" as const, data: dataUrl.slice(dataUrl.indexOf(",") + 1), mimeType: file.type } satisfies ImageContent;
+					})).then(next => setImages(previous => [...previous, ...next])).catch(() => {});
+					event.currentTarget.value = "";
+				}} />
+				{images.length > 0 && <div className="flex flex-wrap gap-2 px-2.5 pb-2">{images.map((image, index) => <div key={index} className="relative"><img src={"data:" + image.mimeType + ";base64," + image.data} alt={"Фото решения " + String(index + 1)} className="size-14 rounded-md border object-cover" /><button type="button" onClick={() => setImages(previous => previous.filter((_, imageIndex) => imageIndex !== index))} className="absolute -right-1.5 -top-1.5 rounded-full border bg-background p-0.5 text-muted-foreground hover:text-foreground" aria-label={"Удалить фото " + String(index + 1)}><XIcon className="size-3" /></button></div>)}</div>}
+								<div className="flex items-center justify-between gap-2 p-1">
 					<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
 						{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 					</span>
+					{onPrepareSubmission && <button type="button" onClick={() => imageInputRef.current?.click()} className="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" aria-label="Добавить фото решения" title="Добавить фото решения"><ImagePlusIcon className="size-4" /></button>}
 					<AttachFilesButton editorRef={thinkingInputRef} />
 					<Button
 						type="button"
 						data-testid="practice-send"
-						disabled={(customInput ? !customInput.ready : (!thinking.trim() && !hasPendingInput)) || compactionRunning || preparing}
+						disabled={(customInput ? !customInput.ready : (!thinking.trim() && images.length === 0 && !hasPendingInput)) || compactionRunning || preparing}
 						onClick={() => submit()}
 						className="ml-auto h-9 rounded-[6px] px-3.5 text-sm font-medium"
 					>
